@@ -31,7 +31,7 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-fit-sdk-rust = "0.2"
+fit-sdk-rust = "0.3"
 ```
 
 The library is exposed under the crate name `fit` (per `[lib] name`), so you `use fit::...` in your code.

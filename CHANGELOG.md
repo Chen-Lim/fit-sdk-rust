@@ -1,11 +1,28 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
-### Changed
+Garmin JavaScript SDK (`@garmin/fitsdk`) parity release and encoder/decoder hardening.
 
+### Breaking
+
+- **`FitError` gained new variants**: `InvalidOptions(&'static str)`,
+  `EmbeddedNullInString`, and `SegmentTooLarge(usize)`. Callers performing
+  exhaustive `match` expressions on `FitError` will need to handle these
+  variants (or add a wildcard arm).
 - **MSRV bumped to Rust 1.77**: updated `rust-version` from `1.75` to `1.77`
   to match current `thiserror 2.0` upstream requirements.
+- **Stricter validation**: `DecodeMode::Normal` now verifies the trailing
+  2-byte file CRC and rejects records overrunning `data_size`; `Encoder` now
+  rejects strings containing embedded NUL (`0x00`) bytes instead of silently
+  truncating them.
+
+### Added
+
+- **`DecodeMode::{Normal, SkipHeader, DataOnly}`**: added `Decoder::with_mode`,
+  `Decoder::mode`, and `DecoderBuilder::decode_mode` for headerless /
+  data-only streams, along with option conflict validation
+  (`FitError::InvalidOptions`).
 
 ### Fixed
 
@@ -15,10 +32,8 @@
 - **Decoder conformance & robustness**: synthesized `timestamp` (`fdn 253`) on
   compressed-timestamp records even when missing from the definition, rejected
   records overrunning `data_size`, verified trailing 2-byte file CRC during
-  `DecodeMode::Normal` decoding, added `DecodeMode::{SkipHeader, DataOnly}` +
-  option conflict validation (`FitError::InvalidOptions`), avoided single-element
-  `Vec` allocations on scalar values, and handled zero-length/enum edge cases in
-  `decode_memo_glob`.
+  `DecodeMode::Normal` decoding, avoided single-element `Vec` allocations on
+  scalar values, and handled zero-length/enum edge cases in `decode_memo_glob`.
 - **Typed decoder & HR merge parity**: aligned SubField/component priority,
   parent scale suppression for multi-component containers, accumulator seeding
   and rollover handling (`0x400000`), uint8z invalid checks, and big-endian /
@@ -59,16 +74,16 @@ that was merged before publishing.
 ### Known issues
 
 These were documented in the in-repo code review (`code-review-report.html`)
-at `0.2.1` release time (all four have since been resolved in `Unreleased`):
+at `0.2.1` release time (all four have since been resolved in `0.3.0`):
 
 - Encoder array wire-size overflow on > 31 element `u64` / > 63 element
-  `u32` arrays (fixed in `Unreleased`).
+  `u32` arrays (fixed in `0.3.0`).
 - `Encoder::encode_int` silently wraps integer values exceeding the wire
-  type's range (fixed in `Unreleased`).
+  type's range (fixed in `0.3.0`).
 - Strings with embedded NUL bytes silently truncate on round-trip (fixed
-  in `Unreleased`).
+  in `0.3.0`).
 - `decode_memo_glob` can panic on `Value::Array([Value::Bytes(empty)])`
-  (fixed in `Unreleased`).
+  (fixed in `0.3.0`).
 
 ## 0.2.0
 
