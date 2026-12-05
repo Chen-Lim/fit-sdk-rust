@@ -1,8 +1,8 @@
 [package]
 name = "fit-sdk-rust"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2021"
-rust-version = "1.75"
+rust-version = "1.77"
 license = "Apache-2.0"
 authors = ["Chen <chenchemlim@gmail.com>"]
 description = "Pure-Rust implementation of the Garmin FIT (Flexible and Interoperable Data Transfer) protocol."
