@@ -118,7 +118,7 @@ impl Value {
 /// One field of a fully-transformed message.
 #[derive(Debug, Clone)]
 pub struct Field {
-    /// Snake-case canonical name from Profile.xlsx (or, when SubField
+    /// Snake-case canonical name from the FIT Profile (or, when SubField
     /// resolution kicks in, the SubField's name). Developer fields carry
     /// the name from `field_description`, which is an owned `String`.
     pub name: String,
@@ -134,7 +134,7 @@ pub struct Field {
 /// from runtime-registered developer fields.
 #[derive(Debug, Clone, Copy)]
 pub enum FieldKind {
-    /// A standard field defined in Profile.xlsx.
+    /// A standard field defined in the FIT Profile.
     Standard {
         /// Wire-level field definition number.
         field_def_num: u8,
@@ -154,7 +154,7 @@ pub enum FieldKind {
 pub struct Message {
     /// Profile-level message number.
     pub global_mesg_num: u16,
-    /// Snake-case canonical message name from Profile.xlsx.
+    /// Snake-case canonical message name from the FIT Profile.
     pub name: &'static str,
     /// Fully-transformed fields.
     pub fields: Vec<Field>,

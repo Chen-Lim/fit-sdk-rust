@@ -73,7 +73,7 @@ fn activity_per_message_counts_match_csv() {
     let (msgs, errs) = Decoder::new(&bytes).read_all();
     assert!(errs.is_empty());
 
-    // Ours: group by global_mesg_num → name via codegen.
+    // Ours: group by global_mesg_num → name via the FIT Profile.
     let mut ours: HashMap<String, usize> = HashMap::new();
     for m in &msgs {
         let name = MesgNum::from_value(m.global_mesg_num)
