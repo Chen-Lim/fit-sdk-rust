@@ -96,7 +96,7 @@ fn activity_definitions_reference_known_mesg_nums() {
     let (_, _, mesg_nums) = walk(&bytes);
 
     // Every global_mesg_num in Activity.fit's definitions must round-trip
-    // through the codegen-produced MesgNum table.
+    // through the profile MesgNum table.
     for num in &mesg_nums {
         assert!(
             MesgNum::from_value(*num).is_some(),

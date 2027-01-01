@@ -1,17 +1,18 @@
 //! Runtime types describing a FIT message's schema.
 //!
 //! Every value here is `&'static str` / `&'static [...]` so the entire profile
-//! lives in `.rodata` with zero allocation. The generated code in
-//! [`super::generated`] populates these structs with const initialisers.
+//! lives in `.rodata` with zero allocation. The profile definitions under
+//! [`super::generated`] are maintained directly in-repo (synced from official
+//! Garmin FIT SDK releases) and populate these structs with const initialisers.
 
 /// Static metadata for a single field of a single message.
 #[derive(Debug)]
 pub struct FieldInfo {
     /// Field definition number used on the wire (0..=255).
     pub field_def_num: u8,
-    /// Snake-case canonical name from Profile.xlsx.
+    /// Snake-case canonical name from the FIT Profile.
     pub name: &'static str,
-    /// Type reference: either a base type ("uint16") or a Types-sheet name ("sport").
+    /// Type reference: either a base type ("uint16") or a FIT Profile type name ("sport").
     /// Resolution to a runtime base type happens in M3.
     pub type_name: &'static str,
     /// Raw array spec (e.g. `"[5]"`, `"[N]"`, `"[5x10]"`) or `None` for scalars.
@@ -49,7 +50,7 @@ pub struct Component {
 /// One alternative interpretation of a parent field.
 #[derive(Debug)]
 pub struct SubField {
-    /// Snake-case canonical name from Profile.xlsx.
+    /// Snake-case canonical name from the FIT Profile.
     pub name: &'static str,
     /// Type reference for this SubField.
     pub type_name: &'static str,
@@ -70,9 +71,9 @@ pub struct SubField {
 /// Static metadata for a single message.
 #[derive(Debug)]
 pub struct MesgInfo {
-    /// Snake-case canonical name from Profile.xlsx.
+    /// Snake-case canonical name from the FIT Profile.
     pub name: &'static str,
-    /// Fields in spreadsheet order.
+    /// Fields in FIT Profile definition order.
     pub fields: &'static [FieldInfo],
 }
 

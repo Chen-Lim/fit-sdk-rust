@@ -31,9 +31,11 @@ jobs:
         with:
           toolchain: ${{ matrix.rust }}
       - uses: Swatinem/rust-cache@v2
-      - name: Strip dev-dependencies for MSRV 1.77 (transitive dev-deps require edition2024)
+      - name: Prepare Cargo.toml for MSRV 1.77 (strip dev-deps; pin thiserror <= 2.0.24)
         if: matrix.rust == '1.77'
-        run: sed -i '/^\[dev-dependencies\]/,$d' Cargo.toml
+        run: |
+          sed -i '/^\[dev-dependencies\]/,$d' Cargo.toml
+          sed -i 's/^thiserror = "2\.0"/thiserror = "=2.0.24"/' Cargo.toml
       - name: Build (default features)
         if: matrix.rust != '1.77'
         run: cargo build --all-targets --verbose
