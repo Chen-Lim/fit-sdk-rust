@@ -1,6 +1,6 @@
 #![deny(unsafe_code)]
 
-//! Garmin FIT protocol SDK for Rust — pure-Rust decoder + encoder for v21.200
+//! Garmin FIT protocol SDK for Rust — pure-Rust decoder + encoder for v21.225.0
 //! `.fit` files (workouts, activities, courses, settings, etc.).
 //!
 //! # Quick start
