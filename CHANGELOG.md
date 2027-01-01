@@ -1,5 +1,57 @@
 # Changelog
 
+## 0.3.1
+
+Garmin FIT SDK `v21.225.0` profile update and runtime decoder parity fixes.
+Fully backward-compatible with `0.3.0` (all profile enums are `#[non_exhaustive]`
+and no public API signatures changed).
+
+### Added
+
+- **FIT Profile upgraded from `v21.200` to `v21.225.0`**: synced all profile
+  additions across Garmin FIT SDK `21.200.0`–`21.225.0`, including:
+  - 4 new messages / `MesgNum` variants: `battery` (104),
+    `tsb_sonar_message_event` (364), `tsb_settings` (365), and
+    `tsb_diver_config` (366).
+  - 19 new `#[non_exhaustive]` enum types (12 climbing grading scales,
+    `split_status`, `sonar_*`, `dive_section_type`, `apnea_discipline`).
+  - 150 new enum values across 34 existing types (13 manufacturers, 36
+    `garmin_product` models including FR970/FR570 and Descent X50i/X30/X30i,
+    `workout_equipment::lifting_blocks`, `exercise_category::custom`, and new
+    exercise names).
+  - New and updated fields across 11 existing messages (`session`, `lap`,
+    `record`, `weight_scale`, `monitoring`, `length`, `segment_lap`,
+    `barometer_data`, `split`, `split_summary`, `hsa_wrist_temperature_data`),
+    including `enhanced_temperature` / `enhanced_{min,max,avg}_temperature`
+    fields and their `sint8` temperature component mappings.
+- **Default encoder profile version**: `Encoder::new()` and
+  `EncoderBuilder::new()` now write `profile_version = 21225` in file headers.
+
+### Fixed
+
+- **Explicit accumulated field preservation (`21.225.0`)**: when a message
+  contains both an explicit accumulated target field and its component field
+  (e.g. `record.total_cycles` alongside `record.cycles`, in either field order),
+  the typed decoder now preserves the explicit value instead of overwriting it
+  with component expansion or triggering bogus accumulator rollover.
+- **Malformed developer field handling (`21.225.0`)**: skipped malformed
+  developer fields whose `field_description` carries an unsupported
+  `fit_base_type_id`, whose wire size is zero, or whose wire size is not a
+  multiple of the base type's element stride, while allowing subsequent
+  messages to decode cleanly with zero errors.
+- **IEEE 754 `NaN` float invalid detection**: treated any `NaN` `float32` /
+  `float64` element as invalid (matching Garmin's SDK) rather than only the
+  all-ones bit pattern.
+
+### Changed
+
+- **Retired `fit-codegen` / `build.rs`**: removed `build.rs` and stale
+  `Profile.xlsx` / `fit-codegen` references; profile definitions under
+  `src/profile/generated/` are now maintained directly in-repo.
+- **CI (MSRV 1.77)**: pinned `thiserror = "=2.0.24"` in the ephemeral MSRV 1.77
+  CI job so upstream `thiserror >= 2.0.30` (requiring rustc 1.81+) does not
+  break Rust 1.77 verification.
+
 ## 0.3.0
 
 Garmin JavaScript SDK (`@garmin/fitsdk`) parity release and encoder/decoder hardening.
