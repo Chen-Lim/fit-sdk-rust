@@ -418,7 +418,9 @@ fn transform_message(
 
     // Seed the accumulator from full-width wire fields before expanding any
     // component deltas, matching JS `#setAccumulatedField`.
+    let mut explicit_accumulated_fdns: Vec<u8> = Vec::with_capacity(accumulated_seeds.len());
     for (fi, raw_val) in accumulated_seeds {
+        explicit_accumulated_fdns.push(fi.field_def_num);
         let mut matched_component: Option<&Component> = None;
         'outer: for item in &pending_expansions {
             for c in item.components {
@@ -467,6 +469,21 @@ fn transform_message(
 
                     let is_acc =
                         target_fi.map_or(comp.accumulate, |tf| tf.accumulate || comp.accumulate);
+
+                    // Per FIT SDK 21.225.0: an accumulated field that was already
+                    // explicitly decoded (with a valid value) for this message keeps
+                    // its explicit value rather than being overwritten by the value
+                    // derived from its component. Skipping `acc.accumulate()` here
+                    // also preserves the authoritative seed written above so
+                    // subsequent component-only records accumulate cleanly without
+                    // a bogus wraparound jump.
+                    if is_acc
+                        && target_fi.is_some()
+                        && explicit_accumulated_fdns.contains(&target_fdn)
+                    {
+                        continue;
+                    }
+
                     let comp_acc = if is_acc {
                         acc.accumulate(raw.global_mesg_num, target_fdn, comp.raw, comp.bits as u32)
                     } else {
@@ -548,10 +565,19 @@ fn transform_message(
         }
     }
 
-    // Developer fields: resolve via registry if available, else pass through bytes.
+    // Developer fields: resolve via registry if available; skip malformed
+    // definitions (zero size, size not a multiple of base type element size,
+    // or a field_description with an unsupported base type per FIT SDK 21.225.0);
+    // pass through raw bytes for valid-sized unregistered developer fields
+    // when no field_description was seen.
     for dev in &raw.dev_fields {
+        if dev.bytes.is_empty() {
+            continue;
+        }
         if let Some(info) = dev_registry.get(dev.developer_data_index, dev.field_def_num) {
-            let value = resolve_dev_field(dev, info, endian, options);
+            let Some(value) = resolve_dev_field(dev, info, endian, options) else {
+                continue;
+            };
             fields.push(Field {
                 name: info.name.clone(),
                 kind: FieldKind::Developer {
@@ -561,7 +587,7 @@ fn transform_message(
                 value,
                 units: info.units.clone(),
             });
-        } else {
+        } else if !dev_registry.is_rejected(dev.developer_data_index, dev.field_def_num) {
             fields.push(Field {
                 name: "developer_field".to_string(),
                 kind: FieldKind::Developer {
@@ -768,22 +794,30 @@ fn unknown_field(rf: &RawField) -> Field {
 }
 
 /// Resolve a developer field's raw bytes into a typed [`Value`] using the
-/// registry entry's base type, scale, and offset.
+/// registry entry's base type, scale, and offset. Returns `None` if the wire
+/// byte size is zero or not a multiple of the base type's element size (per
+/// Garmin FIT SDK 21.225.0).
 fn resolve_dev_field(
     dev: &RawDevField<'_>,
     info: &dev_fields::DevFieldInfo,
     endian: Endian,
     options: TransformOptions,
-) -> Value {
-    let raw =
-        match crate::raw_value::decode_value(info.base_type, &dev.bytes, endian, dev.field_def_num)
-        {
-            Ok(v) => v,
-            Err(_) => return Value::Bytes(dev.bytes.clone().into_owned()),
-        };
+) -> Option<Value> {
+    let stride = info.base_type.element_size();
+    if dev.bytes.is_empty() || dev.bytes.len() % stride != 0 {
+        return None;
+    }
+    let raw = crate::raw_value::decode_value(info.base_type, &dev.bytes, endian, dev.field_def_num)
+        .ok()?;
 
     let type_name = dev_fields::base_type_to_type_name(info.base_type);
-    transform_value(&raw, type_name, info.scale, info.offset, options)
+    Some(transform_value(
+        &raw,
+        type_name,
+        info.scale,
+        info.offset,
+        options,
+    ))
 }
 
 fn transform_value(
@@ -831,12 +865,22 @@ fn transform_value(
     // Scale / Offset.
     if options.apply_scale_and_offset && !scale_offset::is_identity(scale, offset) {
         if let Some(v) = scalar_as_f64(raw) {
-            return Value::Float(scale_offset::apply(v, scale, offset));
+            return if v.is_nan() {
+                Value::Invalid
+            } else {
+                Value::Float(scale_offset::apply(v, scale, offset))
+            };
         }
         if let Some(arr) = array_as_f64s(raw) {
             return Value::Array(
                 arr.into_iter()
-                    .map(|v| Value::Float(scale_offset::apply(v, scale, offset)))
+                    .map(|v| {
+                        if v.is_nan() {
+                            Value::Invalid
+                        } else {
+                            Value::Float(scale_offset::apply(v, scale, offset))
+                        }
+                    })
                     .collect(),
             );
         }
@@ -861,8 +905,20 @@ fn raw_to_value_passthrough(raw: &RawValue) -> Value {
         I16Scalar(v) => Value::SInt(*v as i64),
         I32Scalar(v) => Value::SInt(*v as i64),
         I64Scalar(v) => Value::SInt(*v),
-        F32Scalar(v) => Value::Float(*v as f64),
-        F64Scalar(v) => Value::Float(*v),
+        F32Scalar(v) => {
+            if v.is_nan() {
+                Value::Invalid
+            } else {
+                Value::Float(*v as f64)
+            }
+        }
+        F64Scalar(v) => {
+            if v.is_nan() {
+                Value::Invalid
+            } else {
+                Value::Float(*v)
+            }
+        }
 
         // Arrays — multiple elements. (length ≥ 2 by construction)
         EnumArray(a) | U8Array(a) | U8zArray(a) => {
@@ -879,8 +935,28 @@ fn raw_to_value_passthrough(raw: &RawValue) -> Value {
         I16Array(a) => Value::Array(a.iter().map(|x| Value::SInt(*x as i64)).collect()),
         I32Array(a) => Value::Array(a.iter().map(|x| Value::SInt(*x as i64)).collect()),
         I64Array(a) => Value::Array(a.iter().map(|x| Value::SInt(*x)).collect()),
-        F32Array(a) => Value::Array(a.iter().map(|x| Value::Float(*x as f64)).collect()),
-        F64Array(a) => Value::Array(a.iter().map(|x| Value::Float(*x)).collect()),
+        F32Array(a) => Value::Array(
+            a.iter()
+                .map(|x| {
+                    if x.is_nan() {
+                        Value::Invalid
+                    } else {
+                        Value::Float(*x as f64)
+                    }
+                })
+                .collect(),
+        ),
+        F64Array(a) => Value::Array(
+            a.iter()
+                .map(|x| {
+                    if x.is_nan() {
+                        Value::Invalid
+                    } else {
+                        Value::Float(*x)
+                    }
+                })
+                .collect(),
+        ),
     }
 }
 
@@ -998,7 +1074,7 @@ mod tests {
             Endian::Little,
             TransformOptions::default(),
         );
-        assert_eq!(val, Value::Float(110.0));
+        assert_eq!(val, Some(Value::Float(110.0)));
     }
 
     #[test]

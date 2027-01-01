@@ -3,7 +3,7 @@
 //! Collects `developer_data_id` (mesg 207) and `field_description` (mesg 206)
 //! messages during decode, then resolves raw dev-field bytes into typed values.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::base_type::BaseType;
 
@@ -30,6 +30,10 @@ type DevFieldKey = (u8, u8);
 #[derive(Debug, Default, Clone)]
 pub struct DevFieldRegistry {
     fields: HashMap<DevFieldKey, DevFieldInfo>,
+    /// Keys whose `field_description` carried an unsupported `fit_base_type_id`
+    /// (and that have no valid registration). Used by the typed decoder to skip
+    /// malformed developer fields rather than exposing raw bytes.
+    rejected_fields: HashSet<DevFieldKey>,
 }
 
 impl DevFieldRegistry {
@@ -51,11 +55,20 @@ impl DevFieldRegistry {
         offset: Option<f64>,
         units: Option<String>,
     ) {
+        let key = (developer_data_index, field_definition_number);
         let base_type = match BaseType::from_byte(fit_base_type_id & BaseType::TYPE_CODE_MASK) {
             Ok(bt) => bt,
-            Err(_) => return, // unknown base type — skip silently
+            Err(_) => {
+                // Unknown/unsupported base type — skip registration and mark the
+                // key as rejected (unless a valid definition is already active)
+                // so data records skip the malformed developer field cleanly.
+                if !self.fields.contains_key(&key) {
+                    self.rejected_fields.insert(key);
+                }
+                return;
+            }
         };
-        let key = (developer_data_index, field_definition_number);
+        self.rejected_fields.remove(&key);
         self.fields.insert(
             key,
             DevFieldInfo {
@@ -71,6 +84,13 @@ impl DevFieldRegistry {
     /// Look up a developer field by `(developer_data_index, field_def_num)`.
     pub fn get(&self, developer_data_index: u8, field_def_num: u8) -> Option<&DevFieldInfo> {
         self.fields.get(&(developer_data_index, field_def_num))
+    }
+
+    /// Returns `true` if a `field_description` was seen for this key with an
+    /// unsupported `fit_base_type_id` (and no valid registration exists).
+    pub(crate) fn is_rejected(&self, developer_data_index: u8, field_def_num: u8) -> bool {
+        self.rejected_fields
+            .contains(&(developer_data_index, field_def_num))
     }
 
     /// Number of registered fields (for tests).

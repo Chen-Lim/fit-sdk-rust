@@ -296,13 +296,13 @@ pub(crate) fn decode_value(
 
         BaseType::Float32 => collapse(
             decode_f32_iter(raw, endian),
-            |v| v.to_bits() == 0xFFFF_FFFF,
+            |v| v.is_nan(),
             RawValue::F32Scalar,
             RawValue::F32Array,
         ),
         BaseType::Float64 => collapse(
             decode_f64_iter(raw, endian),
-            |v| v.to_bits() == 0xFFFF_FFFF_FFFF_FFFF,
+            |v| v.is_nan(),
             RawValue::F64Scalar,
             RawValue::F64Array,
         ),
