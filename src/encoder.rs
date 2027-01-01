@@ -41,11 +41,11 @@ pub struct Encoder {
 }
 
 impl Encoder {
-    /// Build an encoder with the default protocol (0x20) and profile (21200) versions.
+    /// Build an encoder with the default protocol (0x20) and profile (21225) versions.
     pub fn new() -> Self {
         Self {
             protocol_version: 0x20,
-            profile_version: 21200,
+            profile_version: 21225,
         }
     }
 
@@ -166,7 +166,7 @@ impl Default for EncoderBuilder {
     fn default() -> Self {
         Self {
             protocol_version: 0x20,
-            profile_version: 21200,
+            profile_version: 21225,
         }
     }
 }

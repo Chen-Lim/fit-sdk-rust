@@ -6,7 +6,7 @@
 //! |-------:|-----:|------------------|------------------------------------------|
 //! |     0  |   1  | Header Size      | `0x0E` (14) or `0x0C` (12)              |
 //! |     1  |   1  | Protocol Version | e.g. `0x20` for v2.0                    |
-//! |     2  |   2  | Profile Version  | u16 LE, e.g. 21200                      |
+//! |     2  |   2  | Profile Version  | u16 LE, e.g. 21225                      |
 //! |     4  |   4  | Data Size        | u32 LE, bytes of records (no header/CRC)|
 //! |     8  |   4  | Signature        | ASCII `.FIT` = `[0x2E,0x46,0x49,0x54]`  |
 //! |    12  |   2  | Header CRC       | u16 LE — only present in 14-byte header |
@@ -22,7 +22,7 @@ pub struct FileHeader {
     pub header_size: u8,
     /// Protocol version byte (high nibble = major, low = minor).
     pub protocol_version: u8,
-    /// Profile version (e.g. 21200 = v21.200).
+    /// Profile version (e.g. 21225 = v21.225.0).
     pub profile_version: u16,
     /// Number of bytes in the records area (between header and trailing file CRC).
     pub data_size: u32,
@@ -111,7 +111,7 @@ mod tests {
         let ds = data_size.to_le_bytes();
         let hc = header_crc.to_le_bytes();
         [
-            14, 0x20, 0xD0, 0x52, // size, protocol, profile_version (21200 LE = D0 52)
+            14, 0x20, 0xE9, 0x52, // size, protocol, profile_version (21225 LE = E9 52)
             ds[0], ds[1], ds[2], ds[3], 0x2E, 0x46, 0x49, 0x54, // data_size, ".FIT"
             hc[0], hc[1],
         ]
@@ -123,7 +123,7 @@ mod tests {
         let h = FileHeader::parse(&bytes).unwrap();
         assert_eq!(h.header_size, 14);
         assert_eq!(h.protocol_version, 0x20);
-        assert_eq!(h.profile_version, 21200);
+        assert_eq!(h.profile_version, 21225);
         assert_eq!(h.data_size, 94070);
         assert_eq!(h.header_crc, Some(0xABCD));
         assert_eq!(h.total_file_size(), 14 + 94070 + 2);

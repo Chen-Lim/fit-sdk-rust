@@ -8,7 +8,7 @@ Pure-Rust decoder and encoder for Garmin FIT (Flexible and Interoperable Data Tr
 
 Available on [crates.io](https://crates.io/crates/fit-sdk-rust) and [docs.rs](https://docs.rs/fit-sdk-rust).
 
-Supports FIT protocol v2.0 (profile v21.200). No `unsafe` code, no C dependencies.
+Supports FIT protocol v2.0 (profile v21.225.0, synced directly from official Garmin FIT SDK releases). No `unsafe` code, no C dependencies.
 
 ## Features
 
